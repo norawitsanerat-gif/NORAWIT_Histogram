@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histogram Lab — สร้างกราฟ Histogram</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chonburi&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+:root{--ink:#17213c;color-scheme:light}
+body{font-family:"IBM Plex Sans Thai","Leelawadee UI",sans-serif;color:var(--ink);background-color:#f4efe1;background-image:linear-gradient(#17213c0d 1px,transparent 1px),linear-gradient(90deg,#17213c0d 1px,transparent 1px);background-size:28px 28px}
+.display{font-family:"Chonburi","IBM Plex Sans Thai",serif}
+.card{@apply rounded-3xl border-[3px] bg-[#fffdf7] p-5;border-color:var(--ink);box-shadow:6px 6px 0 var(--ink)}
+.chip{@apply flex cursor-pointer items-center gap-2 rounded-full border-[3px] bg-white py-1.5 pr-4 pl-1.5 font-semibold transition-all;border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.chip b{@apply grid size-7 place-items-center rounded-full border-2 text-sm;border-color:var(--ink);background:var(--c)}
+.chip:hover{@apply -translate-y-0.5}
+.chip[aria-pressed="true"]{background:var(--c);box-shadow:0 0 0 var(--ink);transform:translate(3px,3px)}
+.chip[aria-pressed="true"] b{@apply bg-white}
+label{@apply block text-sm font-semibold}
+input,textarea{@apply mt-1 w-full rounded-xl border-2 bg-white px-3 py-2 font-medium;border-color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible{outline:4px solid #6c8cff;outline-offset:1px}
+.go,.ghost{@apply cursor-pointer rounded-xl border-[3px] px-5 py-2 font-bold transition-transform;border-color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.go{@apply bg-[#ffc531]} .ghost{@apply bg-white}
+.go:active,.ghost:active{transform:translate(3px,3px);box-shadow:none}
+.go:disabled{@apply cursor-default opacity-40}
+#msg div{@apply mb-3 rounded-xl border-2 bg-[#ffe3a3] px-4 py-2 font-medium;border-color:var(--ink)}
+th{@apply px-2 py-2 text-white;background:var(--ink)} td{@apply border-b-2 border-dashed border-slate-200 px-2 py-2}
+</style>
+</head>
+<body class="min-h-screen">
+<main class="mx-auto max-w-6xl px-4 py-8">
+
+<header class="mb-6">
+  <h1 class="display text-4xl sm:text-6xl">Histogram <span class="inline-block -rotate-2 rounded-2xl border-[3px] border-[#17213c] bg-[#ff7a59] px-4">Lab</span></h1>
+  <p class="mt-3 text-lg">กดเลือกข้อมูล แล้วดูว่า <b class="bg-[#ffc531] px-1">ช่วงไหนมีเยอะที่สุด</b> — แท่งยิ่งสูง ยิ่งมีมาก</p>
+  <div class="mt-5 flex flex-wrap gap-3"><button type="button" data-set="hours" aria-pressed="false" class="chip" style="--c:#ffc531"><b>1</b>ชั่วโมงอ่านหนังสือ</button><button type="button" data-set="attend" aria-pressed="false" class="chip" style="--c:#ff7a59"><b>2</b>การเข้าเรียน</button><button type="button" data-set="sleep" aria-pressed="false" class="chip" style="--c:#35c2a1"><b>3</b>ชั่วโมงนอน</button><button type="button" data-set="mid" aria-pressed="false" class="chip" style="--c:#8ea6ff"><b>4</b>คะแนนกลางภาค</button><button type="button" data-set="gpa" aria-pressed="false" class="chip" style="--c:#f58bc4"><b>5</b>เกรดเฉลี่ย</button></div>
+</header>
+
+<div id="msg" role="alert"></div>
+
+<div class="grid items-start gap-6 lg:grid-cols-[340px_1fr]">
+  <div class="order-2 space-y-6 lg:order-1">
+    <section class="card">
+      <h2 class="display mb-3 text-xl">① ข้อมูล</h2>
+      <textarea id="data" rows="4" aria-label="ข้อมูล" placeholder="วางตัวเลข เช่น 2,3,4,5,6"></textarea>
+      <p class="mt-1 text-xs text-slate-500">คั่นด้วย , หรือเว้นวรรค หรือขึ้นบรรทัดใหม่</p>
+    </section>
+    <section class="card">
+      <h2 class="display mb-3 text-xl">② ตั้งค่า</h2>
+      <div class="grid grid-cols-3 gap-2"><label>เริ่มที่<input id="start" inputmode="decimal"></label><label>จบที่<input id="end" inputmode="decimal"></label><label>กว้างช่วงละ<input id="width" inputmode="decimal"></label></div>
+      <div class="mt-3 space-y-2"><label>ชื่อกราฟ<input id="title" value="Histogram"></label><div class="grid grid-cols-2 gap-2"><label>ชื่อแกนนอน<input id="xname" value="ค่าข้อมูล"></label><label>ชื่อแกนตั้ง<input id="yname" value="Frequency"></label></div></div>
+      <div class="mt-4 flex gap-3"><button id="draw" class="go flex-1">สร้างกราฟ</button><button id="clear" class="ghost">ล้าง</button></div>
+    </section>
+  </div>
+
+  <div class="order-1 space-y-6 lg:order-2">
+    <section class="card">
+      <canvas id="chart" width="1000" height="600" aria-label="กราฟ Histogram" class="h-auto w-full rounded-xl"></canvas>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex gap-2 text-sm">
+          <span class="rounded-lg bg-[#e8edff] px-3 py-1">จำนวน <b id="n" class="text-lg">-</b></span>
+          <span class="rounded-lg bg-[#dcf5ee] px-3 py-1">น้อยสุด <b id="min" class="text-lg">-</b></span>
+          <span class="rounded-lg bg-[#ffe5de] px-3 py-1">มากสุด <b id="max" class="text-lg">-</b></span>
+        </div>
+        <button id="save" disabled class="go">⬇ บันทึก PNG</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="display mb-3 text-xl">③ อ่านผล</h2>
+      <p id="summary" class="whitespace-pre-line rounded-2xl bg-[#fff0c2] p-4 text-lg font-medium"></p>
+      <div class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+        <p class="rounded-xl border-2 border-dashed border-slate-300 p-3"><b>↔ แกนนอน</b><br>ช่วงของค่า เช่น 2 ถึง 4</p>
+        <p class="rounded-xl border-2 border-dashed border-slate-300 p-3"><b>↕ แกนตั้ง</b><br>มีกี่ค่าที่อยู่ในช่วงนั้น</p>
+        <p class="rounded-xl border-2 border-dashed border-slate-300 p-3"><b>✋ เลขตรงขอบ</b><br>เลข 4 นับในช่วง 4–6 ไม่ใช่ 2–4 (ช่วงสุดท้ายนับเลขท้ายด้วย)</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="display mb-3 text-xl">④ ตารางความถี่</h2>
+      <table class="w-full overflow-hidden rounded-xl text-center">
+        <thead><tr><th>ช่วง</th><th>ความหมาย</th><th>ความถี่</th></tr></thead>
+        <tbody id="rows"></tbody>
+        <tfoot class="font-bold"><tr><td colspan="2">ผลรวม</td><td id="total">-</td></tr></tfoot>
+      </table>
+    </section>
+  </div>
+</div>
+</main>
+
+<script>
+let last = null, anim = 0;
+const $ = id => document.getElementById(id);
+const NUM = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+const canvas = $('chart'), ctx = canvas.getContext('2d');
+
+// จำนวนตำแหน่งทศนิยม ใช้ปัดขอบช่วงกันค่าแบบ 0.30000000000000004
+function decimals(x){
+  const [m, e = 0] = String(x).split('e');
+  return Math.min(100, Math.max(0, (m.split('.')[1] || '').length - Number(e)));
+}
+
+function makeBins(values, start, end, width){
+  const d = Math.max(decimals(start), decimals(width));
+  const ratio = (end - start) / width;
+  const exact = Math.abs(ratio - Math.round(ratio)) < 1e-9 && Math.round(ratio) >= 1;
+  const n = exact ? Math.round(ratio) : Math.ceil(ratio);
+  if (n > 100) return null;
+  const edges = Array.from({length: n + 1}, (_, i) => Number((start + i * width).toFixed(d)));
+  if (exact) edges[n] = end;
+  const counts = Array(n).fill(0), outside = [];
+  for (const v of values){
+    if (v < edges[0] || v > edges[n]){ outside.push(v); continue; }
+    let i = 0;
+    while (i < n - 1 && v >= edges[i + 1]) i++;
+    counts[i]++;
+  }
+  return {edges, counts, outside, exact};
+}
+
+function warn(text){
+  const div = document.createElement('div');
+  div.textContent = '⚠️ ' + text;
+  $('msg').appendChild(div);
+}
+
+function reset(){
+  cancelAnimationFrame(anim); last = null;
+  $('msg').textContent = '';
+  $('rows').textContent = '';
+  $('total').textContent = $('n').textContent = $('min').textContent = $('max').textContent = '-';
+  $('save').disabled = true;
+  $('summary').textContent = 'สร้างกราฟก่อน แล้วคำอธิบายจะขึ้นตรงนี้';
+  ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, 1000, 600);
+  ctx.fillStyle = '#6b7188'; ctx.font = '600 28px "IBM Plex Sans Thai",sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('👆 กดปุ่มชุดข้อมูลด้านบน หรือวางตัวเลขของคุณเอง', 500, 300);
+}
+
+// ค่าที่เหมาะสมแบบ 1, 2, 5, 10, ...
+function niceStep(x){
+  const p = 10 ** Math.floor(Math.log10(x));
+  return Number(([1, 2, 5, 10].find(m => m * p >= x) * p).toPrecision(12));
+}
+
+function readSetting(id, name){
+  const t = $(id).value.trim();
+  if (t === '') return null;
+  if (!NUM.test(t) || !isFinite(Number(t))){ warn(name + ' ต้องเป็นตัวเลข'); return NaN; }
+  return Number(t);
+}
+
+function draw(){
+  reset();
+  const values = [], bad = [];
+  for (const t of $('data').value.split(/[\s,]+/).filter(Boolean))
+    NUM.test(t) && isFinite(Number(t)) ? values.push(Number(t)) : bad.push(t);
+  if (bad.length) warn('ข้อมูลที่ไม่ใช่ตัวเลข (ไม่นำมานับ): ' + bad.join(', '));
+  if (!values.length) return warn('ยังไม่มีข้อมูลตัวเลข กรุณากรอกข้อมูลก่อน');
+
+  const min = values.reduce((a, b) => Math.min(a, b));
+  const max = values.reduce((a, b) => Math.max(a, b));
+  $('n').textContent = values.length; $('min').textContent = min; $('max').textContent = max;
+
+  let start = readSetting('start', 'ค่าเริ่มต้น');
+  let end = readSetting('end', 'ค่าสิ้นสุด');
+  let width = readSetting('width', 'Bin Width');
+  if ([start, end, width].some(Number.isNaN)) return;
+  if (width !== null && width <= 0) return warn('Bin Width ต้องมากกว่า 0');
+  if (start === null) start = min;
+  if (width === null){
+    const range = (end === null ? max : end) - start;
+    width = range > 0 ? niceStep(range / Math.ceil(Math.sqrt(values.length))) : 1;
+  }
+  if (end === null)
+    end = Number((start + Math.max(1, Math.ceil((max - start) / width - 1e-9)) * width).toFixed(Math.max(decimals(start), decimals(width))));
+  if (end <= start) return warn('ค่าสิ้นสุดต้องมากกว่าค่าเริ่มต้น');
+
+  const bins = makeBins(values, start, end, width);
+  if (!bins) return warn('จำนวนช่วงเกิน 100 กรุณาเพิ่ม Bin Width');
+  const {edges, counts, outside, exact} = bins;
+  if (!exact) warn('ช่วง ' + start + ' ถึง ' + end + ' หารด้วย Bin Width ไม่ลงตัว จึงขยายค่าสิ้นสุดเป็น ' + edges[counts.length]);
+  if (outside.length) warn('มี ' + outside.length + ' ค่าอยู่นอกช่วง (ไม่นำมานับ): ' + outside.join(', '));
+
+  counts.forEach((c, i) => {
+    const tr = $('rows').insertRow();
+    tr.insertCell().textContent = '[' + edges[i] + ', ' + edges[i + 1] + (i === counts.length - 1 ? ']' : ')');
+    tr.insertCell().textContent = 'ตั้งแต่ ' + edges[i] + (i === counts.length - 1 ? ' ถึง ' : ' ถึงก่อน ') + edges[i + 1];
+    tr.insertCell().textContent = c;
+  });
+  $('total').textContent = counts.reduce((a, b) => a + b, 0);
+  plot(edges, counts);
+  explain(edges, counts);
+  $('save').disabled = false;
+}
+
+// แปลผลกราฟเป็นภาษาคน
+function explain(edges, counts){
+  const sum = counts.reduce((a, b) => a + b, 0);
+  if (!sum){ $('summary').textContent = 'ไม่มีข้อมูลอยู่ในช่วงที่ตั้งไว้'; return; }
+  const most = Math.max(...counts), least = Math.min(...counts);
+  const ranges = v => counts.map((c, i) => c === v ? edges[i] + '–' + edges[i + 1] : null).filter(Boolean).join(', ');
+  const lines = most === least
+    ? ['ทุกช่วงมีจำนวนเท่ากัน ช่วงละ ' + most + ' ค่า']
+    : ['📈 แท่งสูงสุด: ช่วง ' + ranges(most) + ' (ช่วงละ ' + most + ' ค่า) คือช่วงที่พบมากที่สุด',
+       '📉 แท่งต่ำสุด: ช่วง ' + ranges(least) + ' (ช่วงละ ' + least + ' ค่า) คือช่วงที่พบน้อยที่สุด'];
+  lines.push('✅ นับรวมได้ ' + sum + ' ค่า จากข้อมูลทั้งหมด ' + $('n').textContent + ' ค่า');
+  $('summary').textContent = lines.join('\n');
+}
+
+const FONT = '"IBM Plex Sans Thai","Leelawadee UI",sans-serif';
+function plot(edges, counts, instant){
+  last = {edges, counts};
+  cancelAnimationFrame(anim);
+  const still = instant || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = performance.now();
+  const frame = now => {
+    const p = still ? 1 : Math.min(1, Math.max(0, now - t0) / 550);
+    paint(edges, counts, 1 - Math.pow(1 - p, 3));
+    if (p < 1) anim = requestAnimationFrame(frame);
+  };
+  frame(t0);
+}
+function paint(edges, counts, grow){
+  const L = 90, T = 100, W = 870, H = 400, B = T + H, n = counts.length;
+  const top = Math.max(1, ...counts), step = Math.max(1, niceStep(top / 5));
+  const yMax = (Math.floor(top / step) + 1) * step, bw = W / n;
+  const text = (s, x, y, size, weight = 500, color = '#17213c') => {
+    ctx.fillStyle = color; ctx.font = weight + ' ' + size + 'px ' + FONT; ctx.fillText(s, x, y, 900);
+  };
+  ctx.fillStyle = '#fffdf7'; ctx.fillRect(0, 0, 1000, 600);
+  ctx.textAlign = 'right'; ctx.lineWidth = 1.5; ctx.strokeStyle = '#d9d4c4';
+  for (let v = 0; v <= yMax; v += step){
+    const y = B - v / yMax * H;
+    ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + W, y); ctx.stroke(); ctx.setLineDash([]);
+    text(v, L - 14, y + 7, 20);
+  }
+  ctx.textAlign = 'center';
+  const colors = ['#ffc531', '#ff7a59', '#35c2a1', '#6c8cff', '#f58bc4'];
+  counts.forEach((c, i) => {
+    const h = c / yMax * H * grow, x = L + i * bw;
+    if (c){
+      ctx.fillStyle = colors[i % colors.length]; ctx.fillRect(x, B - h, bw, h);
+      ctx.strokeStyle = '#17213c'; ctx.lineWidth = n > 40 ? 1 : 3; ctx.strokeRect(x, B - h, bw, h);
+    }
+    text(c, x + bw / 2, B - h - 12, n > 40 ? 11 : 26, 700);
+  });
+  const longest = Math.max(...edges.map(e => String(e).length));
+  const skip = Math.max(1, Math.ceil((longest * 11 + 12) / bw));
+  edges.forEach((e, i) => { if (i % skip === 0) text(e, L + i * bw, B + 30, 20); });
+  ctx.strokeStyle = '#17213c'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(L, T - 20); ctx.lineTo(L, B); ctx.lineTo(L + W, B); ctx.stroke();
+  text($('title').value, 500, 45, 32, 700);
+  text($('xname').value, L + W / 2, 570, 22, 600);
+  ctx.save(); ctx.translate(30, T + H / 2); ctx.rotate(-Math.PI / 2); text($('yname').value, 0, 0, 22, 600); ctx.restore();
+}
+
+// ปุ่มลัด: ข้อมูลจาก Lecture 4
+const SETS = {
+  hours:  ['Study Hours', 2, 12, 2, '2,3,4,5,6,7,8,9,3,4,5,6,7,8,2,9,4,6,7,10,3,5,8,10'],
+  attend: ['Attendance (%)', 50, 100, 10, '59,63,68,73,78,85,90,95,65,69,75,80,83,88,57,96,71,81,86,98,61,76,92,97'],
+  sleep:  ['Sleep Hours', 5, 10, 1, '8,9,5,8,7,5,7,5,9,9,7,6,6,5,9,8,7,6,8,6,9,7,5,6'],
+  mid:    ['Midterm Score', 8, 22, 2, '19,12,17,10,20,12,17,14,11,18,16,15,15,9,16,20,10,18,16,15,19,9,14,11'],
+  gpa:    ['Future GPA', 1.5, 4, 0.5, '3.2,2.0,2.4,2.6,3.8,2.1,3.7,2.4,1.9,2.6,3.3,3.2,3.0,1.8,2.3,3.7,2.7,3.5,3.3,3.3,2.6,2.6,2.4,3.0']
+};
+document.querySelectorAll('[data-set]').forEach(btn => btn.onclick = () => {
+  const [name, s, e, w, data] = SETS[btn.dataset.set];
+  $('title').value = $('xname').value = name; $('yname').value = 'Frequency';
+  $('start').value = s; $('end').value = e; $('width').value = w; $('data').value = data;
+  draw();
+  document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+});
+
+$('draw').onclick = draw;
+$('clear').onclick = () => {
+  for (const id of ['data', 'start', 'end', 'width']) $(id).value = '';
+  $('title').value = 'Histogram'; $('xname').value = 'ค่าข้อมูล'; $('yname').value = 'Frequency';
+  reset();
+  document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', false));
+};
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'histogram.png';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+reset();
+document.fonts.load('700 20px "IBM Plex Sans Thai"', 'กราฟ').then(() => last ? plot(last.edges, last.counts, true) : reset());
+</script>
+</body>
+</html>
